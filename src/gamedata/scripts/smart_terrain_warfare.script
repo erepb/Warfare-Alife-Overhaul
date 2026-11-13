@@ -5417,11 +5417,7 @@ function squad_is_commandable(squad, random_patrol_override)
     and (not warfare_offline_combat.stationary_squads[squad:section_name()])
     and (not squad.patrol_table)
     and (not axr_companions.companion_squads[squad.id]) then
-        if warfare_alifeplus.is_ap_controlled(squad) then
-            warfare_alifeplus.log_ap_controlled(squad, "squad_is_commandable")
-            return false
-        end
-        if warfare_hold.is_borrowed(squad) then
+        if warfare_hold.is_taken(squad) then
             return false
         end
         if (not random_patrol_override) and (not random_patrols[squad.id]) then

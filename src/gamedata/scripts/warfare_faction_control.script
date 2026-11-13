@@ -348,11 +348,10 @@ local function map_spot_menu_add_property(ui,id,lvl)
 
 end
 
--- Manual command wrapper. An explicit PDA order may interrupt AlifePlus: release the
--- squad from AP first (no-op when not AP-controlled or AP absent) so AP stops reasserting
--- its target, then assign the warfare target.
+-- Manual command wrapper. An explicit PDA order takes the squad from any mod driving it:
+-- its controller releases it first (so it stops restoring its target), then set_target.
 local function issue_order(squad, target)
-    warfare_alifeplus.reclaim_from_ap(squad)
+    warfare_hold.release_for_order(squad)
     if squad then squad.stay_time = nil end
     -- force=true: a player order overrides the AI dispatch guard and can re-task even a
     -- squad already under player control.

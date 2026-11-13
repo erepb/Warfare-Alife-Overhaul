@@ -13,6 +13,10 @@
     Squads with a vanilla target of their own (action_condlist from target_smart,
     random_targets) never get the marker: vanilla only reads those while scripted_target is
     nil, and xlibs already counts them as taken.
+
+    Controllers (registered through warfare_api.register_controller) are mods that drive
+    squads: controls(squad) also counts as taken, status gives the PDA hover text, release
+    lets a player order take the squad back.
 ]]
 
 
@@ -22,21 +26,109 @@ local FREE = "free"
 -- Game seconds between two lending passes of one base.
 local REFRESH_SEC = 300
 
+-- { name = string, handlers = { controls, status?, release? } }, in registration order.
+local controllers = {}
+
 
 function is_foreign(value)
     return (value ~= nil) and (value ~= "") and (value ~= warfare.SQUAD_MARKER)
 end
 
+-- A handler call that cannot break the caller: a failure is logged and returns nil.
+local function call(entry, field, ...)
+    local fn = entry.handlers[field]
+    if not (fn) then
+        return nil
+    end
+    local ok, res = pcall(fn, ...)
+    if not (ok) then
+        warfare_log.err("warfare_hold: controller %s %s failed: %s", entry.name, field, res)
+        return nil
+    end
+    return res
+end
+
+function register_controller(name, handlers)
+    if (type(name) ~= "string") or (name == "") or (type(handlers) ~= "table")
+    or (type(handlers.controls) ~= "function")
+    or (handlers.status ~= nil and type(handlers.status) ~= "function")
+    or (handlers.release ~= nil and type(handlers.release) ~= "function") then
+        warfare_log.err("warfare_hold.register_controller: invalid arguments name=%s", name)
+        return false
+    end
+    for _, entry in ipairs(controllers) do
+        if (entry.name == name) then
+            entry.handlers = handlers
+            warfare_log.info("warfare_hold.register_controller: %s (replaced)", name)
+            return true
+        end
+    end
+    controllers[#controllers + 1] = { name = name, handlers = handlers }
+    warfare_log.info("warfare_hold.register_controller: %s", name)
+    return true
+end
+
+function has_controller(name)
+    for _, entry in ipairs(controllers) do
+        if (entry.name == name) then
+            return true
+        end
+    end
+    return false
+end
+
+-- The first registered controller that drives the squad, or nil.
+function controller_of(squad)
+    for _, entry in ipairs(controllers) do
+        if call(entry, "controls", squad) then
+            return entry
+        end
+    end
+    return nil
+end
+
+-- Another mod drives this warfare squad: a foreign scripted_target, or a controller says so.
 -- Registered by table as well as by flag: registered_with_warfare is set only on the
 -- squad's first update after a load.
-function is_borrowed(squad)
-    if not (squad and is_foreign(squad.scripted_target)) then
+function is_taken(squad)
+    if not (squad) or axr_companions.companion_squads[squad.id] then
         return false
     end
-    if axr_companions.companion_squads[squad.id] then
+    if not ((squad.registered_with_warfare == true) or warfare.is_owned(squad)) then
         return false
     end
-    return (squad.registered_with_warfare == true) or warfare.is_owned(squad)
+    if is_foreign(squad.scripted_target) then
+        return true
+    end
+    return controller_of(squad) ~= nil
+end
+
+-- PDA hover text for a taken squad. reveal = false: the action only, no target or location.
+function status_text(squad, reveal)
+    local entry = controller_of(squad)
+    local lines = entry and call(entry, "status", squad, reveal)
+    if (type(lines) == "string") then
+        local split = {}
+        for line in lines:gmatch("[^\n]+") do
+            split[#split + 1] = line
+        end
+        lines = split
+    end
+    if (type(lines) ~= "table") or (#lines == 0) then
+        return game.translate_string("st_wrfr_ap_unknown")
+    end
+    return table.concat(lines, " \\n  \\n ")
+end
+
+-- A player order takes the squad back: ask its controller to let go. True when it did.
+function release_for_order(squad)
+    local entry = squad and controller_of(squad)
+    if not (entry and entry.handlers.release) then
+        return false
+    end
+    local released = call(entry, "release", squad) == true
+    warfare_log.info("warfare_hold.release_for_order: squad=%s controller=%s released=%s", squad.id, entry.name, released)
+    return released
 end
 
 local function has_vanilla_target(squad)
@@ -234,10 +326,10 @@ local function on_returned(squad)
     smart_terrain_warfare.recall_squad_to_base(from, squad, "returned")
 end
 
--- Per squad update: is the squad taken by another mod (AlifePlus included, via now_ap)?
--- Tracks the take/return transition and handles the return.
-function update_taken(squad, now_ap)
-    local taken = now_ap or is_borrowed(squad)
+-- Per squad update: is the squad taken by another mod? Tracks the take/return transition
+-- and handles the return.
+function update_taken(squad)
+    local taken = is_taken(squad)
     local was = squad._wf_was_taken
     if (taken == was) then
         return taken
@@ -246,8 +338,12 @@ function update_taken(squad, now_ap)
     if taken then
         on_taken(squad)
         if (was ~= nil) then
-            warfare_log.debug("handoff: squad=%s taken by %s (target=%s)", squad.id,
-                now_ap and "AlifePlus" or "another mod", tostring(squad.scripted_target))
+            local entry = controller_of(squad)
+            local holder = "another mod"
+            if entry then
+                holder = entry.name
+            end
+            warfare_log.debug("handoff: squad=%s taken by %s (target=%s)", squad.id, holder, tostring(squad.scripted_target))
         end
     elseif (was ~= nil) then
         warfare_log.debug("return: squad=%s returned to warfare control", squad.id)
@@ -255,4 +351,28 @@ function update_taken(squad, now_ap)
     end
     squad._wf_was_taken = taken
     return taken
+end
+
+
+-- Legacy saves: scripted_target "" on registered squads (xlibs reads it as empty) becomes nil.
+local function clear_empty_targets()
+    local count = 0
+    for _, squads in pairs(warfare.registered_squads) do
+        for sid in pairs(squads) do
+            local squad = alife_object(sid)
+            if squad and (squad.scripted_target == "") then
+                squad.scripted_target = nil
+                count = count + 1
+            end
+        end
+    end
+    if (count > 0) then
+        warfare_log.info("warfare_hold: cleared empty scripted_target on %s squads", count)
+    end
+end
+
+function on_game_start()
+    warfare.on_sim(function()
+        RegisterScriptCallback("on_game_load", clear_empty_targets)
+    end)
 end

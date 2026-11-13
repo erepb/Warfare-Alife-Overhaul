@@ -156,11 +156,7 @@ function squad_on_update(squad)
     squad.global_position = global_position.from(squad)
 
     if not (axr_companions.companion_squads[squad.id]) then
-        local now_ap = warfare_alifeplus.is_ap_controlled(squad)
-        if warfare_hold.update_taken(squad, now_ap) then
-            if now_ap then
-                warfare_alifeplus.log_ap_controlled(squad, "squad_on_update")
-            end
+        if warfare_hold.update_taken(squad) then
             return
         end
 
@@ -739,9 +735,8 @@ function get_squad_info(squad, full_detail, show_target)
 
             props = props .. "\\n----------\\n"
 
-            local ap_status = show_target and warfare_alifeplus.get_ap_status(squad)
-            if ap_status then
-                props = props .. " \\n" .. ap_status .. " \\n"
+            if warfare_hold.is_taken(squad) then
+                props = props .. " \\n" .. warfare_hold.status_text(squad, show_target) .. " \\n"
             elseif sim_offline_combat.opponents[squad.id] then
                 props = props .. " \\n" .. combat_status(squad) .. " \\n"
             elseif (squad.current_action == 0) then
@@ -777,9 +772,8 @@ function get_squad_info(squad, full_detail, show_target)
             end
         end
     else
-        local ap_status = show_target and warfare_alifeplus.get_ap_status(squad)
-        if ap_status then
-            props = props .. " \\n" .. ap_status .. " \\n"
+        if warfare_hold.is_taken(squad) then
+            props = props .. " \\n" .. warfare_hold.status_text(squad, show_target) .. " \\n"
         elseif sim_offline_combat.opponents[squad.id] then
             props = props .. " \\n" .. combat_status(squad) .. " \\n"
         elseif (squad.current_action == 0) then
@@ -871,7 +865,7 @@ function set_target(squad, target, force)
         return false
     end
 
-    if not force and warfare_hold.is_borrowed(squad) then
+    if not force and warfare_hold.is_taken(squad) then
         warfare_log.trace("set_target: skip squad=%s taken by another mod (target=%s)", squad.id, squad.scripted_target)
         return false
     end
@@ -899,9 +893,9 @@ function set_target(squad, target, force)
 
     if (obj) then
         warfare_log.debug("set_target: assign squad=%s target=%s clsid=%s", squad.id, target, obj:clsid())
-        local was_borrowed = warfare_hold.is_borrowed(squad)
+        local was_taken = warfare_hold.is_taken(squad)
         local replaced = warfare_hold.claim(squad)
-        if was_borrowed and replaced then
+        if was_taken and replaced then
             warfare_log.info("set_target: player order took squad=%s back from another mod (its target was %s)", squad.id, replaced)
         end
         squad.current_action = 0

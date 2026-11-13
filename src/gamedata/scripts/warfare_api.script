@@ -1,0 +1,35 @@
+--[[ warfare_api.script -- Warfare's public API for other mods. Add-only: names and semantics
+    never change. Guard calls with `if warfare_api and warfare_api.register_controller then`.
+
+    Squads Warfare drives carry warfare.SQUAD_MARKER in scripted_target while held; a squad whose
+    scripted_target your mod sets is yours until you set it back to nil (see the README).
+
+    register_controller(name, handlers) -> bool
+        For mods that drive squads. Same name again replaces the entry. handlers:
+          controls(squad) -> bool   required, O(1): your mod drives this squad right now, by any
+                                    means. True makes Warfare leave the squad alone.
+          status(squad, reveal)     optional: PDA hover text while you drive it, a string (lines
+                                    split on "\n") or an array of lines. reveal = false: give the
+                                    action only, no target or location. nil = "Unknown activity".
+          release(squad) -> bool    optional: a player order is taking the squad back; stop
+                                    driving it and stop restoring your target.
+
+    has_controller(name) -> bool
+        A controller with this name is registered.
+
+    is_held(squad) -> bool
+        Warfare drives the squad and holds it: leave it alone.
+]]
+
+
+function register_controller(name, handlers)
+    return warfare_hold.register_controller(name, handlers)
+end
+
+function has_controller(name)
+    return warfare_hold.has_controller(name)
+end
+
+function is_held(squad)
+    return (squad ~= nil) and (squad.scripted_target == warfare.SQUAD_MARKER)
+end

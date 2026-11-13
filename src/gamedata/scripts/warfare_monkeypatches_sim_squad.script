@@ -19,7 +19,7 @@ local function install()
     function sim_sq_script.specific_update(self, script_target_id)
         if self.registered_with_warfare
             and not axr_companions.companion_squads[self.id]
-            and not warfare_hold.is_foreign(self.scripted_target)
+            and not warfare_hold.is_taken(self)
         then
             return
         end
