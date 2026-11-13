@@ -10,14 +10,14 @@ resource = 1
 
 ![mar_smart_terrain_3_7]:!weak_lair, default_resource
 
-![mar_smart_terrain_4_5]:!weak_lair, default_resource
+![mar_smart_terrain_4_5]:!weak_lair, default_territory
 
 ![mar_smart_terrain_5_8]
 resource = 1
 
 ![mar_smart_terrain_6_11]:!default_base, default_territory
 
-![mar_smart_terrain_7_3]:!weak_lair, default_territory
+![mar_smart_terrain_7_3]:!weak_lair, default_resource
 
 ![mar_smart_terrain_8_11]
 resource = 1
@@ -32,7 +32,7 @@ resource = 1
 lair = 0
 
 ![esc_smart_terrain_3_16]
-resource = 0
+resource = 1
 
 ![esc_smart_terrain_5_7]
 resource = 1
@@ -64,10 +64,6 @@ resource = 1
 
 ![ds_kem2]
 resource = 1
-
-![ds2_lager_st]:!default_lair, default_resource
-
-![ds2_lager_st]:!weak_lair, default_resource
 
 ![ds_kem3]:!default_lair, default_resource
 
@@ -107,10 +103,10 @@ resource = 1
 
 ![val_smart_terrain_9_10]:!default_lair, default_resource
 
-![val_smart_terrain_9_10]:!default_territory, default_base
+![val_smart_terrain_9_4]:!default_territory, default_base
 resource = 1
 
-![val_smart_terrain_9_10]:!default_territory, default_lair
+![val_smart_terrain_9_6]:!default_territory, default_lair
 
 ![bar_visitors]
 resource = 1
@@ -135,28 +131,28 @@ lair = 1
 
 ![yan_smart_terrain_3_4]:!default_lair, default_resource
 
-![yan_smart_terrain_3_6]:!default_base, default_territory
+![yan_smart_terrain_3_6]:!default_base, default_territory, default_lair
 
 ![yan_smart_terrain_4_2]:!default_lair, default_resource
 lair = 1
 
 ![yan_smart_terrain_5_3]:!default_lair, default_resource
 
-![yan_smart_terrain_3_6]:!default_base, default_lair
+![yan_smart_terrain_5_5]:!default_base, default_lair
 
 ![yan_smart_terrain_6_4]
-resource = 0
+resource = 1
 
 ![yan_smart_terrain_zombi_spawn]:!default_lair, default_territory
 lair = 1
 
 ![mil_smart_terrain_2_10]
-resource = 0
+resource = 1
 
 ![mil_smart_terrain_2_2]:!default_base, default_territory
 
 ![mil_smart_terrain_2_4]
-resource = 0
+resource = 1
 
 ![mil_smart_terrain_3_8]
 resource = 1
@@ -169,10 +165,10 @@ resource = 0
 ![mil_smart_terrain_4_7]:!default_lair, default_territory
 
 ![mil_smart_terrain_7_4]
-resource = 0
+resource = 1
 
 ![mil_smart_terrain_7_7]
-resource = 0
+resource = 1
 
 ![mil_smart_terrain_8_3]:!weak_lair, default_resource
 
@@ -184,13 +180,13 @@ resource = 0
 resource = 1
 
 ![red_smart_terrain_4_2]
-resource = 0
+resource = 1
 
-![red_smart_terrain_3_2]:!default_lair, default_resource
-lair = 1
+![red_smart_terrain_4_5]
+resource = 0
 
 ![red_smart_terrain_bridge]
-resource = 0
+resource = 1
 
 ![red_smart_terrain_monsters]:!default_lair, default_resource
 lair = 1
@@ -198,14 +194,14 @@ lair = 1
 ![red_smart_terrain_monsters_2]:!default_lair, default_resource
 
 ![lim_smart_terrain_10]
-resource = 0
+resource = 1
 
 ![lim_smart_terrain_9]:!default_base, default_territory
 
 ![cit_killers]
-resource = 0
+resource = 1
 
-![lim_smart_terrain_9]:!default_lair, default_resource
+![cit_killers_2]:!default_lair, default_resource
 
 ![rad2_loner_0000]:!default_base, default_lair
 
@@ -224,11 +220,14 @@ lair = 1
 
 ![pri_smart_giant_lair1]:!default_lair, default_resource
 
+![pri_smart_tushkano_lair1]:!default_lair, default_territory
+
 ![pri_smart_monolith_stalker6]:!default_base, default_territory
 
 ![pri_smart_neutral_stalker1]:!default_base, default_lair
 
-![pri_b306]
+;-- X8 entrance: a base so emergency resurrection can target it (Monolith/ISG anchor in warfare_smarts.ltx)
+![pri_b306]:!default_resource, default_base
 resource = 1
 
 ![hotel_poless_smart_alife]:!default_lair, default
@@ -251,8 +250,6 @@ resource = 1
 ![aes2_monolith_snipers_1]:!default_base, default_territory
 
 ![aes2_monolith_snipers_3]:!default_base, default_resource
-
-![aes2_monolith_camp1]:!default_base, default_territory
 
 ![gen_smart_terrain_lab_entrance]
 resource = 1
@@ -280,6 +277,7 @@ lair = 1
 ![zat_b103_merc_smart]:!default_territory, default_base
 
 ![zat_b104_zombied]:!default_lair, default_territory
+lair = 1
 
 ![zat_a1]:!default_territory, default_lair
 
@@ -303,6 +301,10 @@ lair = 1
 ![zat_sim_28]:!default_territory, default_lair
 
 ![zat_sim_29]:!default_territory, default_lair
+
+![zat_sim_30]:!default_territory, default_lair
+
+![zat_a23_smart_terrain]:!default_territory, default_lair
 
 ![jup_a12]:!default_territory, default_base
 
@@ -349,9 +351,6 @@ lair = 1
 
 ![pri_a22_smart_terrain]:!default_territory, default_lair
 
-![pri_b306]:!default_resource, default_base
-resource = 1
-
 ![pri_b36_smart_terrain]:!default_territory, default_base
 
 ![pri_sim_1]:!default_lair, default_base
@@ -368,19 +367,19 @@ resource = 1
 
 ![trc_sim_4]:!default_lair, default_resource
 lair = 1
-resource = 0
+resource = 1
 
 ![trc_sim_8]:!default_lair, default_resource
 lair = 1
-resource = 0
+resource = 1
 
 ![trc_sim_10]:!default_lair, default_resource
 lair = 1
-resource = 0
+resource = 1
 
 ![trc_sim_13]:!default_lair, default_resource
 lair = 1
-resource = 0
+resource = 1
 
 ![trc_sim_18]:!default_base, default_lair
 
