@@ -1581,26 +1581,23 @@ function recall_squad_to_base(from_smart, squad, caller)
     local incoming = build_incoming_map(faction)
 
     local bases = warfare_targeting.find_rest_targets(from_smart, faction, false, incoming)
-    if (#bases > 0) then
+    if (#bases > 0) and sim_squad_warfare.set_target(squad, bases[1][2]) then
         warfare_log.debug("recall_squad_to_base: squad=%s -> base=%s on-level (%s)",
             squad.id, bases[1][2], caller)
-        sim_squad_warfare.set_target(squad, bases[1][2])
         return true
     end
 
     local linked = warfare_targeting.find_rest_targets(from_smart, faction, true, incoming)
-    if (#linked > 0) then
+    if (#linked > 0) and sim_squad_warfare.set_target(squad, linked[1][2]) then
         warfare_log.debug("recall_squad_to_base: squad=%s -> base=%s cross-level (%s)",
             squad.id, linked[1][2], caller)
-        sim_squad_warfare.set_target(squad, linked[1][2])
         return true
     end
 
     local full = warfare_targeting.find_fallback_targets(from_smart, faction)
-    if (#full > 0) then
+    if (#full > 0) and sim_squad_warfare.set_target(squad, full[1][2]) then
         warfare_log.debug("recall_squad_to_base: squad=%s -> base=%s nearby, over cap (%s)",
             squad.id, full[1][2], caller)
-        sim_squad_warfare.set_target(squad, full[1][2])
         return true
     end
 
@@ -1608,7 +1605,7 @@ function recall_squad_to_base(from_smart, squad, caller)
         return true
     end
 
-    warfare_log.debug("recall_squad_to_base: nowhere to go, staying put squad=%s faction=%s from=%s (%s)",
+    warfare_log.debug("recall_squad_to_base: no target accepted, staying put squad=%s faction=%s from=%s (%s)",
         squad.id, faction, from_smart:name(), caller)
     return false
 end
@@ -1626,7 +1623,8 @@ function send_to_nearest_base(from_smart, squad, faction, caller)
         faction: squad's faction
         caller: caller name, for the log line only
     Returns:
-        true if a target was set, false if the faction has no reachable base at all
+        true if a target was set, false if the faction has no reachable base or the squad
+        refused the move (set_target)
 ]]
     local src_level = from_smart.level_id or game_graph():vertex(from_smart.m_game_vertex_id):level_id()
     local best, best_dist
@@ -1660,9 +1658,8 @@ function send_to_nearest_base(from_smart, squad, faction, caller)
         end
     end
 
-    if best then
+    if best and sim_squad_warfare.set_target(squad, best.id) then
         warfare_log.debug("%s: squad=%s -> base=%s nearest anywhere, last resort", caller, squad.id, best:name())
-        sim_squad_warfare.set_target(squad, best.id)
         return true
     end
 
@@ -3666,11 +3663,12 @@ function process_patrols(smart)
                                     }
                                 end
 
-                                warfare_log.debug("process_patrols: reassign patrol smart=%s squad=%s -> tobj=%s",
-                                    smart:name(), tostring(squad.id), tostring(tobj and tobj.id))
-                                sim_squad_warfare.set_target(squad, tobj.id)
-                                patrol_squads[smart.id][squad.id] = new_table
-                                squad.patrol_table = new_table
+                                if sim_squad_warfare.set_target(squad, tobj.id) then
+                                    warfare_log.debug("process_patrols: reassign patrol smart=%s squad=%s -> tobj=%s",
+                                        smart:name(), tostring(squad.id), tostring(tobj and tobj.id))
+                                    patrol_squads[smart.id][squad.id] = new_table
+                                    squad.patrol_table = new_table
+                                end
                             end
                         else
                             -- Not cleared for the night: reset idle timer until next check
