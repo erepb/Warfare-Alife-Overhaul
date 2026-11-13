@@ -19,6 +19,8 @@
     which means deciding what it does while its base is besieged, staging an invasion or
     supporting one.
 
+    lend is not a sender: it counts the squads other mods may take (warfare_hold).
+
     Senders outside this file call set_target directly: manual capture, recall to a base
     (recall_squad_to_base), random and base patrols, the surge shelter and return, and
     orphan-patrol conversion. process_independent ("roam", "dusk_return") moves loner and
@@ -75,8 +77,8 @@ end
 -- (max(guard_size, stationary)), invasion (own planned invasion size, 0 if none), cap
 -- (base_max_allowable), is_base.
 POLICY = {
-    -- "May this base release anything at all": process_base_squads' gate, AlifePlus
-    -- lending, loner bases (base_can_send).
+    -- "May this base release anything at all": process_base_squads' gate, loner bases
+    -- (base_can_send).
     dispatch = {
         modes = { normal = true, supporting = true, staging = true },
         release = function(c, mode)
@@ -150,6 +152,19 @@ POLICY = {
             return c.regular
         end,
         squads = ANY,
+    },
+
+    -- How many arrived squads other mods may take (warfare_hold.refresh_base). A supporting
+    -- base's spare squads already belong to the invasion it feeds.
+    lend = {
+        modes = { normal = true, staging = true },
+        manual = false,
+        release = function(c, mode)
+            if (mode == "staging") then
+                return staging_spare(c)
+            end
+            return c.regular - c.guards
+        end,
     },
 
     -- Abandon a smart that is losing its defense: every squad leaves.

@@ -1,0 +1,258 @@
+--[[ warfare_hold.script -- which warfare squads other mods may take, through scripted_target.
+
+    scripted_target on a registered, non-companion squad:
+        nil (or "")            warfare drives it; other mods may take it
+        warfare.SQUAD_MARKER   warfare drives it and holds it
+        anything else          another mod has taken it; warfare leaves it alone
+
+    Vanilla resolves scripted_target only for a smart name, "actor" or a numeric id, so the
+    marker reads as "no target" to vanilla and as "taken" to mods that test the raw field.
+    Warfare writes only over nil, "" or the marker; set_target with force (player orders)
+    is the one exception.
+
+    Squads with a vanilla target of their own (action_condlist from target_smart,
+    random_targets) never get the marker: vanilla only reads those while scripted_target is
+    nil, and xlibs already counts them as taken.
+]]
+
+
+local HOLD = "hold"
+local FREE = "free"
+
+-- Game seconds between two lending passes of one base.
+local REFRESH_SEC = 300
+
+
+function is_foreign(value)
+    return (value ~= nil) and (value ~= "") and (value ~= warfare.SQUAD_MARKER)
+end
+
+-- Registered by table as well as by flag: registered_with_warfare is set only on the
+-- squad's first update after a load.
+function is_borrowed(squad)
+    if not (squad and is_foreign(squad.scripted_target)) then
+        return false
+    end
+    if axr_companions.companion_squads[squad.id] then
+        return false
+    end
+    return (squad.registered_with_warfare == true) or warfare.is_owned(squad)
+end
+
+local function has_vanilla_target(squad)
+    return (squad.action_condlist ~= nil) or (squad.random_targets ~= nil)
+end
+
+-- Mutants and patrols: their own passes retarget them, and they are always lendable.
+local function is_roamer(squad)
+    return is_squad_monster[squad.player_id] or squad.patrol_table or smart_terrain_warfare.random_patrols[squad.id]
+end
+
+function free(squad)
+    local v = squad.scripted_target
+    if (v == warfare.SQUAD_MARKER) or (v == "") then
+        squad.scripted_target = nil
+    end
+end
+
+function hold(squad)
+    if has_vanilla_target(squad) then
+        free(squad)
+        return
+    end
+    local v = squad.scripted_target
+    if (v == nil) or (v == "") then
+        squad.scripted_target = warfare.SQUAD_MARKER
+    end
+end
+
+-- Unconditional: set_target's write. Ends any borrow warfare was tracking. Returns the
+-- replaced value when it was another mod's.
+function claim(squad)
+    local v = squad.scripted_target
+    if has_vanilla_target(squad) then
+        squad.scripted_target = nil
+    else
+        squad.scripted_target = warfare.SQUAD_MARKER
+    end
+    squad._wf_was_taken = false
+    squad._wf_had_stay_time = nil
+    if is_foreign(v) then
+        return v
+    end
+    return nil
+end
+
+
+-- HOLD, FREE, or nil when the squad has arrived at its own faction's base and that base's
+-- lending pass (refresh_base) decides.
+local function squad_rule(squad, target)
+    if warfare_offline_combat.stationary_squads[squad:section_name()] then
+        return HOLD
+    end
+    if warfare_squad_command.is_controlled(squad.id) then
+        return HOLD
+    end
+    if sim_offline_combat.opponents[squad.id] then
+        return HOLD
+    end
+    if is_roamer(squad) then
+        return FREE
+    end
+    if squad.current_action ~= 1 then
+        return HOLD
+    end
+
+    target = target or (squad.current_target_id and simulation_objects.get_server_entity(squad.current_target_id))
+    if not (target and (target:clsid() == clsid.smart_terrain)) then
+        return FREE
+    end
+
+    local community = squad:get_squad_community()
+    if (target.owning_faction ~= community) then
+        if warfare_behavior.is_independent(community) then
+            return FREE
+        end
+        return HOLD
+    end
+
+    if target.props and (target.props.base > 0) then
+        return nil
+    end
+    return FREE
+end
+
+-- Per squad update, for squads warfare drives (not borrowed, not companions).
+function refresh_squad(squad)
+    if not (squad.registered_with_warfare) then
+        return
+    end
+    local rule = squad_rule(squad)
+    if (rule == HOLD) then
+        hold(squad)
+    elseif (rule == FREE) then
+        free(squad)
+    end
+end
+
+-- Leaves release_count(.., "lend") of the owner's arrived squads lendable, less those its
+-- own rules hold (player-controlled, fighting), rested garrison squads first; holds the rest.
+function refresh_base(smart)
+    local last = smart.hold_refresh_time
+    if last and (warfare.get_time_ref():diffSec(last) < REFRESH_SEC) then
+        return
+    end
+    smart.hold_refresh_time = warfare.get_time()
+
+    local owner = smart.owning_faction
+    local roster = SIMBOARD.smarts[smart.id]
+    if not (owner and roster) then
+        return
+    end
+
+    local spare = warfare_release.release_count(smart, owner, "lend") or 0
+
+    local rested, resting = {}, {}
+    for sid,_ in pairs(roster.squads) do
+        local squad = smart_terrain_warfare.resolve_roster_squad(smart.id, sid)
+        if squad and (squad.current_target_id == smart.id) and (squad.current_action == 1)
+        and smart_terrain_warfare.squad_is_commandable(squad)
+        and (squad:get_squad_community() == owner) then
+            local rule = squad_rule(squad, smart)
+            if (rule == nil) then
+                if sim_squad_warfare.squad_is_settled(squad) then
+                    resting[#resting + 1] = squad
+                else
+                    rested[#rested + 1] = squad
+                end
+            elseif (rule == HOLD) then
+                spare = spare - 1
+            end
+        end
+    end
+
+    local lent = 0
+    for _, list in ipairs({ rested, resting }) do
+        for _, squad in ipairs(list) do
+            if (lent < spare) then
+                free(squad)
+                lent = lent + 1
+            else
+                hold(squad)
+            end
+        end
+    end
+
+    if warfare_log.tracing() then
+        warfare_log.trace("hold.refresh_base: smart=%s owner=%s spare=%s lent=%s held=%s",
+            smart:name(), owner, spare, lent, #rested + #resting - lent)
+    end
+end
+
+
+-- When another mod takes the squad: remember whether it had a stay_time of its own, so
+-- the one vanilla's specific_update leaves behind can be dropped on return.
+local function on_taken(squad)
+    squad._wf_had_stay_time = (squad.stay_time ~= nil)
+end
+
+-- Another mod let go: send the squad home unless it already stands at its own base.
+local function on_returned(squad)
+    if (squad._wf_had_stay_time == false) then
+        squad.stay_time = nil
+    end
+    squad._wf_had_stay_time = nil
+
+    if is_roamer(squad) then
+        return
+    end
+
+    local community = squad:get_squad_community()
+    local target_smart
+    local target = squad.current_target_id and simulation_objects.get_server_entity(squad.current_target_id)
+    if target and (target:clsid() == clsid.smart_terrain) then
+        target_smart = target
+    end
+    if (squad.current_action == 1) and target_smart and (target_smart.owning_faction == community)
+    and target_smart.props and (target_smart.props.base > 0) then
+        return
+    end
+
+    local from = squad.smart_id and simulation_objects.get_server_entity(squad.smart_id)
+    if not (from and (from:clsid() == clsid.smart_terrain)) then
+        from = target_smart
+    end
+    if not (from) then
+        warfare_log.debug("hold.on_returned: squad=%s has no smart to recall from", squad.id)
+        return
+    end
+
+    if (from.owning_faction == community) and from.props and (from.props.base > 0) then
+        sim_squad_warfare.set_target(squad, from.id)
+        return
+    end
+    smart_terrain_warfare.recall_squad_to_base(from, squad, "returned")
+end
+
+-- Per squad update: is the squad taken by another mod (AlifePlus included, via now_ap)?
+-- Tracks the take/return transition and handles the return.
+function update_taken(squad, now_ap)
+    local taken = now_ap or is_borrowed(squad)
+    local was = squad._wf_was_taken
+    if (taken == was) then
+        return taken
+    end
+
+    if taken then
+        on_taken(squad)
+        if (was ~= nil) then
+            warfare_log.debug("handoff: squad=%s taken by %s (target=%s)", squad.id,
+                now_ap and "AlifePlus" or "another mod", tostring(squad.scripted_target))
+        end
+    elseif (was ~= nil) then
+        warfare_log.debug("return: squad=%s returned to warfare control", squad.id)
+        on_returned(squad)
+    end
+    squad._wf_was_taken = taken
+    return taken
+end

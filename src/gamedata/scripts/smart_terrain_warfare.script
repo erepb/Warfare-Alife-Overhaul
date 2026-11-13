@@ -875,6 +875,7 @@ function smart_terrain_on_update(smart)
                 spawn_defense(smart)
                 spawn_patrols(smart)
                 process_targets(smart)
+                warfare_hold.refresh_base(smart)
                 process_base_squads(smart)
                 process_patrols(smart)
 
@@ -5418,6 +5419,9 @@ function squad_is_commandable(squad, random_patrol_override)
     and (not axr_companions.companion_squads[squad.id]) then
         if warfare_alifeplus.is_ap_controlled(squad) then
             warfare_alifeplus.log_ap_controlled(squad, "squad_is_commandable")
+            return false
+        end
+        if warfare_hold.is_borrowed(squad) then
             return false
         end
         if (not random_patrol_override) and (not random_patrols[squad.id]) then

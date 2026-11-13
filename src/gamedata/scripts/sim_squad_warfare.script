@@ -157,18 +157,10 @@ function squad_on_update(squad)
 
     if not (axr_companions.companion_squads[squad.id]) then
         local now_ap = warfare_alifeplus.is_ap_controlled(squad)
-        if now_ap ~= squad._wf_was_ap then
-            if (squad._wf_was_ap ~= nil) then
-                if now_ap then
-                    warfare_log.debug("ap handoff: squad=%s lent to AlifePlus (target=%s)", squad.id, tostring(squad.scripted_target))
-                else
-                    warfare_log.debug("ap return: squad=%s returned to warfare control", squad.id)
-                end
+        if warfare_hold.update_taken(squad, now_ap) then
+            if now_ap then
+                warfare_alifeplus.log_ap_controlled(squad, "squad_on_update")
             end
-            squad._wf_was_ap = now_ap
-        end
-        if now_ap then
-            warfare_alifeplus.log_ap_controlled(squad, "squad_on_update")
             return
         end
 
@@ -183,6 +175,7 @@ function squad_on_update(squad)
         end
 
         squad_warfare_update(squad)
+        warfare_hold.refresh_squad(squad)
     end
 
 end
@@ -357,6 +350,7 @@ function remove_squad(squad)
             warfare.remove_registered_squad(f, squad.id)
             sim_offline_combat.ocs_power[squad.id] = nil
             squad.registered_with_warfare = false
+            warfare_hold.free(squad)
             --squad:hide()
             --squad:remove_squad()
         end
@@ -877,6 +871,11 @@ function set_target(squad, target, force)
         return false
     end
 
+    if not force and warfare_hold.is_borrowed(squad) then
+        warfare_log.trace("set_target: skip squad=%s taken by another mod (target=%s)", squad.id, squad.scripted_target)
+        return false
+    end
+
 
     if squad.stay_time then
         -- check if the squad has stay_time initialized(used to check if the squad are targeted by a "capture territory" task, so that the squad won't move resulting in failing of the task)
@@ -900,8 +899,12 @@ function set_target(squad, target, force)
 
     if (obj) then
         warfare_log.debug("set_target: assign squad=%s target=%s clsid=%s", squad.id, target, obj:clsid())
+        local was_borrowed = warfare_hold.is_borrowed(squad)
+        local replaced = warfare_hold.claim(squad)
+        if was_borrowed and replaced then
+            warfare_log.info("set_target: player order took squad=%s back from another mod (its target was %s)", squad.id, replaced)
+        end
         squad.current_action = 0
-        squad.scripted_target = nil
         squad.arrive_time = nil
         squad.wait_time = nil
         squad.current_target_id = target
@@ -911,6 +914,7 @@ function set_target(squad, target, force)
             squad.registered_with_warfare = true
             reg[squad.id] = target
         else
+            warfare_hold.free(squad)
             warfare_log.warn("set_target: no registered_squads table for community %s (squad %s)",
                 squad:get_squad_community(), squad.id)
         end

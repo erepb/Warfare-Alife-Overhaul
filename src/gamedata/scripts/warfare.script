@@ -158,6 +158,10 @@ dynamic_relations_installed = false
 -- Special squads to ignore in offline combat and to ignore when assigning targets
 ignore = {}
 
+-- Public, never changes: scripted_target of a squad warfare drives and holds. Other mods
+-- may read it as `warfare and warfare.SQUAD_MARKER`; see warfare_hold.script.
+SQUAD_MARKER = "@warfare"
+
 -- Squad ownership ------------------------------------------------------------
 --
 -- A squad is warfare's when warfare spawned it, or when it is a generic sim squad
@@ -412,6 +416,11 @@ function build_level_information()
             if (squad) then
                 sim_squad_warfare.remove_squad(squad)
                 released = released + 1
+            end
+        else
+            local squad = alife_object(e.id)
+            if squad and (type(squad.clsid) == "function") and (squad:clsid() == clsid.online_offline_group_s) then
+                warfare_hold.free(squad)
             end
         end
     end
