@@ -559,42 +559,6 @@ function tasks_assault.evaluate_smarts_squads(task_id, tbl, smart, squad_def, fa
     end
 end
 
-local tasks_assault_evaluate_squads_smarts = tasks_assault.evaluate_squads_smarts
-function tasks_assault.evaluate_squads_smarts(task_id, var, squad, smart)
-    if not warfare.sim then
-        return tasks_assault_evaluate_squads_smarts(task_id, var, squad, smart)
-    end
-
-    if squad and simulation_objects.is_on_the_same_level(squad, smart) then
-        if not (squad.first_update) then
-            return true
-        end
-
-        if (var.scripted or (not squad:get_script_target()))
-                and (squad.current_target_id and squad.current_target_id == smart.id and squad.current_action == 1)
-        then
-            local cache_assault_func = tasks_assault.cache_assault_func
-            local is_legit_mutant_squad = tasks_assault.is_legit_mutant_squad
-            for i = 1, #cache_assault_func[task_id] do
-                local fac = cache_assault_func[task_id][i]
-                if (is_legit_mutant_squad(squad) and squad.player_id == fac) then
-                    -- updating data
-                    var.squad_id = squad.id
-                    save_var(db.actor, task_id, var)
-
-                    --WARFARE START: force squad selected for task to stay at smart
-                    squad.stay_time = warfare.get_time()
-                    --WARFARE END
-
-                    squad.force_online = true
-                    return true
-                end
-            end
-        end
-    end
-    return false
-end
-
 -- Hooks for compatibility patches (see warfare_zcp_patch): the section to create for one squad
 -- member (nil skips the member) and the number of random members to add.
 function squad_member_section(squad, section)
