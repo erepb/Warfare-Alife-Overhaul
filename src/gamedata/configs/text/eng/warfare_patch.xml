@@ -305,7 +305,7 @@
 		<text>Log level</text>
 	</string>
 	<string id="ui_mm_alife_warfare_general_log_level_desc">
-		<text>Verbosity of the Warfare log file (warfare.log). ERROR and WARN also mirror to default log. OFF disables all warfare logging. Default: WARN.</text>
+		<text>Verbosity of the Warfare log file (warfare.log). ERROR, WARN and INFO also mirror to default log. OFF disables all warfare logging. Default: INFO.</text>
 	</string>
 	<string id="ui_mm_alife_warfare_general_enable_busyhands_tracer">
 		<text>Enable busyhands tracer</text>

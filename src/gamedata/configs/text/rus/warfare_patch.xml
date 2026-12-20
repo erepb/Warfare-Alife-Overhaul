@@ -257,7 +257,7 @@
 		<text>Уровень логов</text>
 	</string>
 	<string id="ui_mm_alife_warfare_general_log_level_desc">
-		<text>Детализация логов Warfare мода(warfare.log). ERROR и WARN также дублируются в стандартный лог. OFF выключает логирование. По умолчанию: WARN.</text>
+		<text>Детализация логов Warfare мода(warfare.log). ERROR, WARN и INFO также дублируются в стандартный лог. OFF выключает логирование. По умолчанию: INFO.</text>
 	</string>
 	<string id="ui_mm_alife_warfare_general_enable_busyhands_tracer">
 		<text>Логировать busyhands</text>

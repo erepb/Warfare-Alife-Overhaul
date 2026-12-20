@@ -387,7 +387,7 @@ function ui_options.init_opt_coder()
                 { id = "territory_diplo_penalty", type = "check", val = 1, def = true },
             } },
             { id = "debug", featured = { "log_level" }, rows = {
-                { id = "log_level", type = "list", val = 0, def = "warn", content = {{"off"}, {"error"}, {"warn"}, {"info"}, {"debug"}, {"trace"}} },
+                { id = "log_level", type = "list", val = 0, def = "info", content = {{"off"}, {"error"}, {"warn"}, {"info"}, {"debug"}, {"trace"}} },
                 { id = "enable_busyhands_tracer", type = "check", val = 1, def = false, restart = true },
             } },
         }, {

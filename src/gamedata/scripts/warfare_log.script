@@ -40,7 +40,7 @@ local TRACE_SUFFIX = ".log"
 local FLUSH_INTERVAL_SEC = 30
 local TRACE_FLUSH_INTERVAL_SEC = 1
 
-local _current_level = LEVEL.WARN
+local _current_level = LEVEL.INFO
 local _busyhands_enabled = false
 local _handle = nil
 local _current_tag = nil
@@ -529,12 +529,23 @@ local function _install_registration_hijacks()
     end
 end
 
+-- Reads the stored value without ui_options.get: this module loads before the warfare options
+-- exist, and get() stores an option it cannot find as an empty value.
+local function _read_option(id, typ, def)
+    local ok, v = pcall(function()
+        return axr_main.config:r_value("options", id, typ, def)
+    end)
+    if ok and v ~= nil then
+        return v
+    end
+    return def
+end
+
 local function _read_settings()
-    local lvl = ui_options.get("alife/warfare/general/log_level")
-    if type(lvl) == "string" then
-        _current_level = LEVEL_FROM_NAME[lvl:upper()] or LEVEL.WARN
-    else
-        _current_level = LEVEL.WARN
+    local lvl = _read_option("alife/warfare/general/log_level", 0, "info")
+    _current_level = LEVEL.INFO
+    if type(lvl) == "string" and LEVEL_FROM_NAME[lvl:upper()] then
+        _current_level = LEVEL_FROM_NAME[lvl:upper()]
     end
     -- _busyhands_enabled is intentionally NOT re-read here — see module-load
     -- block at the end of the file for why it's restart-required.
@@ -597,14 +608,8 @@ end)
 
 -- Busyhands is restart-required: registration hijacks must be in place before
 -- any other warfare script registers its on_game_start callbacks, and engine
--- globals can't be cleanly unwrapped once wrapped. Reading ui_options.get
--- here works because axr_main loads first alphabetically and initializes its
--- config; pcall covers the option-not-yet-stored case (fresh install).
-local function _read_busyhands_flag()
-    local ok, v = pcall(ui_options.get, "alife/warfare/general/enable_busyhands_tracer")
-    return ok and v == true
-end
-_busyhands_enabled = _read_busyhands_flag()
+-- globals can't be cleanly unwrapped once wrapped.
+_busyhands_enabled = _read_option("alife/warfare/general/enable_busyhands_tracer", 1, false) == true
 
 -- axr_main runs on_game_start in file order: warfare.on_game_start logs before ours reads log_level.
 pcall(_read_settings)
