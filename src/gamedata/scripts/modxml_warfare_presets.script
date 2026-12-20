@@ -438,6 +438,57 @@ local function apply_preset(self, slug)
     return true
 end
 
+local DEFAULT_PRESET = "warfare_alifeoverhaul_balanced"
+
+--- Write DEFAULT_PRESET into the saved settings when they hold none of its options, i.e. on a
+--- fresh install. Must run once the options tree is indexed and before any option is read:
+--- ui_options.get stores an option's default on first read.
+function seed_default_preset()
+    local ini = ini_file(preset_path(DEFAULT_PRESET))
+    if not ini:section_exist(DEFAULT_PRESET) then
+        warfare_log.warn("modxml_warfare_presets.seed_default_preset: [%s] not found, nothing seeded", DEFAULT_PRESET)
+        return
+    end
+
+    local version = read_version(ini, DEFAULT_PRESET)
+    if not warfare_options.is_supported_version(version) then
+        warfare_log.warn("modxml_warfare_presets.seed_default_preset: [%s] has unsupported version %s, nothing seeded",
+            DEFAULT_PRESET, tostring(version))
+        return
+    end
+
+    local cfg = axr_main.config
+    local lines = {}
+    local n = ini:line_count(DEFAULT_PRESET)
+    for i = 0, n - 1 do
+        local _, id, value = ini:r_line(DEFAULT_PRESET, i, "", "")
+        local v = ui_options.get_opt_table(id)
+        if v and v.type and not v.curr and not PRESET_EXCLUDE[id] then
+            if cfg:line_exist(OPT_SECTION, id) then
+                return
+            end
+            lines[#lines + 1] = { id = id, value = value, v = v }
+        end
+    end
+
+    for i = 1, #lines do
+        local value = lines[i].value
+        if lines[i].v.val == 1 then
+            value = (value == "true") and true or false
+        elseif lines[i].v.val == 2 then
+            value = tonumber(value)
+        end
+        value = warfare_options.convert_value(version, lines[i].id, value)
+        if value ~= nil then
+            cfg:w_value(OPT_SECTION, lines[i].id, value)
+        end
+    end
+    cfg:save()
+
+    warfare_log.info("modxml_warfare_presets.seed_default_preset: no saved warfare settings, applied [%s] (%s options)",
+        DEFAULT_PRESET, tostring(#lines))
+end
+
 --------------------------------------------------------------------------------------
 -- UI -- controls
 --------------------------------------------------------------------------------------

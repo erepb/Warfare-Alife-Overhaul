@@ -519,6 +519,8 @@ function ui_options.init_opt_coder()
             ui_options.opt_val[path] = nil
         end
     end
+
+    modxml_warfare_presets.seed_default_preset()
 end
 
 local old_on_check_set_story = ui_mm_faction_select.UINewGame.OnCheckSetStory
