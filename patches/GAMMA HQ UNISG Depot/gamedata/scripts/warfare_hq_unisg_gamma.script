@@ -190,12 +190,14 @@ local function campfire_unlit(actor, npc, p)
     return not binder.campfire:is_on()
 end
 
+local function register_campfires()
+    RegisterScriptCallback("actor_on_first_update", place_campfires)
+end
+
 function on_game_start()
     -- the seat jobs are in the depot's config in every game, so their conditions must always exist
     xr_conditions.warfare_hq_campfire_seat = campfire_seat
     xr_conditions.warfare_hq_campfire_unlit = campfire_unlit
-    warfare.on_enabled(function()
-        install_campfire_registry()
-        RegisterScriptCallback("actor_on_first_update", place_campfires)
-    end)
+    warfare.on_enabled(install_campfire_registry)
+    warfare.on_enabled(register_campfires)
 end

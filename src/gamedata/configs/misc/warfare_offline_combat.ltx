@@ -1,10 +1,11 @@
-;-- Explicit opt-out from Warfare ownership (see warfare.owns_section). Squads listed
-;-- here are never registered with Warfare and never take part in offline combat.
+;-- Explicit opt-out from Warfare ownership (see warfare.owns_section), added to offline combat's
+;-- [ignore_list] only while warfare's simulation runs (warfare_sim_data). Squads listed here are
+;-- never registered with Warfare and never take part in offline combat.
 ;-- Only sections the runtime rule cannot tell apart from a garrison belong here:
 ;-- unique NPC squads (traders, mechanics, medics, guides, leaders) whose squad section
 ;-- carries no story_id. Story squads (story_id), anything not spawned by Warfare
 ;-- unless common, and Warfare's own service squads are excluded automatically.
-![ignore_list]
+[ignore_list]
 dolg_medic_squad
 cit_killers_merc_stalker_aslan_squad
 monolith_kbo_squad

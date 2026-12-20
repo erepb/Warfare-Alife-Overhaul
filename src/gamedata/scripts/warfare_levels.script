@@ -395,7 +395,8 @@ function open_graph_gated_smarts()
 		if (open_levels[lvl] == nil) then
 			open_levels[lvl] = (graph_gated_levels[level_name_for(lvl)] == true) and linked_both_ways(lvl)
 		end
-		if (open_levels[lvl]) and (props_ini:r_string_ex(name, "sim_avail") == "false") then
+		local sim_avail = open_levels[lvl] and (warfare_sim_data.smart_prop(name, "sim_avail") or props_ini:r_string_ex(name, "sim_avail"))
+		if (sim_avail == "false") then
 			smart.sim_avail = xr_logic.parse_condlist(nil, "simulation_object", "sim_avail", "true")
 			simulation_objects.available_by_id[smart.id] = true
 			opened[lvl] = (opened[lvl] or 0) + 1

@@ -125,11 +125,14 @@ local function actor_on_first_update()
     shown = false
 end
 
-function on_game_start()
-    if not warfare_player_hqs.any("sleep_spot") then
-        return
-    end
+local function install()
     patch_sleep_in_zone()
     RegisterScriptCallback("actor_on_first_update", actor_on_first_update)
     RegisterScriptCallback("actor_on_update", actor_on_update)
+end
+
+function on_game_start()
+    if warfare_player_hqs.any("sleep_spot") then
+        warfare.on_sim(install)
+    end
 end

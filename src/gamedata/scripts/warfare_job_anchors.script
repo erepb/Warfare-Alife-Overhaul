@@ -124,13 +124,16 @@ local function npc_on_net_destroy(npc)
     came_online[npc:id()] = nil
 end
 
-function on_game_start()
-    if not warfare_player_hqs.any("anchors") then
-        return
-    end
+local function install()
     patch_beh_arrival()
     RegisterScriptCallback("actor_on_first_update", actor_on_first_update)
     RegisterScriptCallback("actor_on_update", actor_on_update)
     RegisterScriptCallback("npc_on_net_spawn", npc_on_net_spawn)
     RegisterScriptCallback("npc_on_net_destroy", npc_on_net_destroy)
+end
+
+function on_game_start()
+    if warfare_player_hqs.any("anchors") then
+        warfare.on_sim(install)
+    end
 end

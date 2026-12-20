@@ -985,7 +985,7 @@ function fill_start_position()
     local stalker_pop_factor = get_stalker_pop_factor()
     local monster_pop_factor = get_monster_pop_factor()
 
-    local result, squad_section, count, li, lc
+    local squad_section, count
     -- enemy_new_game_bonus
     local ene_bonus = warfare_options.options.enemy_new_game_bonus
     local actor_faction
@@ -1075,14 +1075,12 @@ function fill_start_position()
     end
 
     warfare_log.info("fill_start_position: lair seeding complete, processing simulation.ltx sections")
-    setting_ini:section_for_each(function(section)
-        lc = setting_ini:line_count(section)
+    for _, start in ipairs(warfare_sim_data.start_squads(setting_ini)) do
         local smart_current_pop = 0
-        for li = 0, lc - 1 do
-            local smart = SIMBOARD.smarts_by_names[section]
+        for _, line in ipairs(start.squads) do
+            local smart = SIMBOARD.smarts_by_names[start.smart]
             if (smart) then
-                result, squad_section, count = setting_ini:r_line(section, li, "", "")
-                count = tonumber(count) or 1
+                squad_section, count = line.section, line.count
                 if (is_story_section(squad_section) or not random_start) then
                     local common = ini_sys:r_bool_ex(squad_section, "common")
                     local faction = ini_sys:r_string_ex(squad_section, "faction")
@@ -1155,7 +1153,7 @@ function fill_start_position()
                 end
             end
         end
-    end)
+    end
 
     -- The faction HQs (warfare_player_hqs) get their own squads, unless simulation.ltx already
     -- placed another faction there.

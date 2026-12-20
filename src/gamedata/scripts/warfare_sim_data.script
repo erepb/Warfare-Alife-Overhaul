@@ -1,0 +1,111 @@
+-- Warfare's changes to the shared simulation configs, applied only while warfare's simulation runs
+-- (background or full warfare). A game without warfare reads simulation_objects_props.ltx,
+-- simulation.ltx and offline_combat_simulator.ltx as shipped.
+
+local smart_props_ini = ini_file("misc\\warfare_smart_props.ltx")
+local start_squads_ini = ini_file("misc\\warfare_start_squads.ltx")
+
+-- The raw value warfare sets for a smart's property, or nil.
+function smart_prop(name, key)
+    if smart_props_ini:section_exist(name) then
+        return smart_props_ini:r_string_ex(name, key)
+    end
+end
+
+local function apply_smart_props(se_obj)
+    local name = se_obj:name()
+    if not (se_obj.props and smart_props_ini:section_exist(name)) then
+        return
+    end
+    for i = 0, smart_props_ini:line_count(name) - 1 do
+        local _, key, value = smart_props_ini:r_line_ex(name, i, "", "")
+        if key == "sim_avail" then
+            se_obj.sim_avail = xr_logic.parse_condlist(nil, "simulation_object", "sim_avail", value)
+        elseif key then
+            se_obj.props[key] = tonumber(value)
+        end
+    end
+end
+
+-- Smart properties are read when a smart registers, which is after the mode is known.
+local function install_smart_props()
+    local get_props = simulation_objects.get_props
+    simulation_objects.get_props = function(se_obj)
+        get_props(se_obj)
+        if se_obj:clsid() ~= clsid.online_offline_group_s then
+            apply_smart_props(se_obj)
+        end
+    end
+end
+
+local function merge_ignore_list()
+    local list = sim_offline_combat.get_ignore_list()
+    local ini = ini_file("misc\\warfare_offline_combat.ltx")
+    local n = ini:line_count("ignore_list")
+    for i = 0, n - 1 do
+        local _, id = ini:r_line_ex("ignore_list", i, "", "")
+        if id then
+            list[id] = true
+        end
+    end
+    warfare_log.debug("warfare_sim_data: %s squad sections added to the offline-combat ignore list", n)
+end
+
+local function read_squads(ini, section, squads, index)
+    for i = 0, ini:line_count(section) - 1 do
+        local _, squad, count = ini:r_line_ex(section, i, "", "")
+        if squad then
+            count = tonumber(count) or 1
+            local at = index[squad]
+            if count <= 0 then
+                if at then
+                    squads[at].count = 0
+                end
+            elseif at then
+                squads[at].count = count
+            else
+                squads[#squads + 1] = { section = squad, count = count }
+                index[squad] = #squads
+            end
+        end
+    end
+end
+
+-- simulation.ltx (as setting_ini) with warfare's starting squads applied, in file order:
+-- { { smart = name, squads = { { section = squad, count = n }, ... } }, ... }
+function start_squads(setting_ini)
+    local list, by_smart = {}, {}
+    local function entry(smart)
+        local e = by_smart[smart]
+        if not e then
+            e = { smart = smart, squads = {}, index = {} }
+            by_smart[smart] = e
+            list[#list + 1] = e
+        end
+        return e
+    end
+    setting_ini:section_for_each(function(smart)
+        local e = entry(smart)
+        read_squads(setting_ini, smart, e.squads, e.index)
+    end)
+    start_squads_ini:section_for_each(function(smart)
+        local e = entry(smart)
+        read_squads(start_squads_ini, smart, e.squads, e.index)
+    end)
+    for _, e in ipairs(list) do
+        local kept = {}
+        for _, squad in ipairs(e.squads) do
+            if squad.count > 0 then
+                kept[#kept + 1] = squad
+            end
+        end
+        e.squads = kept
+        e.index = nil
+    end
+    return list
+end
+
+function on_game_start()
+    warfare.on_sim(install_smart_props)
+    warfare.on_sim(merge_ignore_list)
+end

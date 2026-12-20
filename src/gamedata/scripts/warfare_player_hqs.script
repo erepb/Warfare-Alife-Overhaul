@@ -5,7 +5,7 @@
 -- A data module defines `hq`:
 --   id, smart      the HQ smart
 --   faction        whose HQ it is; its new-game squads are that faction's
---   gate           "always" (every game) or "warfare" (full warfare games)
+--   gate           "sim" (background and full warfare games) or "warfare" (full warfare games)
 --   available      optional function; false keeps the HQ out of the world
 --   warfare        optional, applied by apply(): entry (main_base_data row; protect = "actor" protects
 --                  it only while the actor plays its faction), replaces (a main base of the same
@@ -74,8 +74,8 @@ local function passes(hq)
     if hq.available and not hq.available() then
         return false
     end
-    if hq.gate == "always" then
-        return true
+    if hq.gate == "sim" then
+        return warfare.sim == true
     end
     return hq.gate == "warfare" and _G.WARFARE == true
 end

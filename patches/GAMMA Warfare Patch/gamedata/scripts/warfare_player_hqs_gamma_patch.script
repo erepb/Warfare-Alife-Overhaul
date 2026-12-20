@@ -1,8 +1,17 @@
--- GAMMA hazards inside the installed HQs (warfare_player_hqs.hazard_free), after GeroyAnekdotov's WALO
--- SIN HQ 2.0.2 and UNISG Command & Operations 1.0.3: Dynamic Anomalies Overhaul spawns no new
--- anomaly inside an HQ, nor GAMMA's Radiation Dynamic Areas a radiation field. Saved ones
--- are left alone. With no HQ hazard rows installed nothing is wrapped. The HQs' other GAMMA parts
--- ship with their options (patches\GAMMA HQ *).
+-- GAMMA parts shared by the installed HQs, after GeroyAnekdotov's WALO SIN HQ 2.0.2 and UNISG Command &
+-- Operations 1.0.3, all only in full warfare games:
+-- - hazards (warfare_player_hqs.hazard_free): Dynamic Anomalies Overhaul spawns no new anomaly inside an
+--   HQ, nor GAMMA's Radiation Dynamic Areas a radiation field. Saved ones are left alone.
+-- - stock: while an HQ is in the world, the traders of its faction's stock restock from that stock's
+--   <tier>_warfare_hq sections, which the HQ's GAMMA option adds (mod_trade_*_warfare_hq_*.ltx).
+-- The HQs' other GAMMA parts ship with their options (patches\GAMMA HQ *).
+
+-- trade config -> the HQ whose tiers its traders restock from
+local HQ_STOCKS = {
+    ["items\\trade\\trade_greh.ltx"] = "sin",
+    ["items\\trade\\trade_isg.ltx"]  = "unisg",
+}
+local HQ_TIER = "_warfare_hq"
 
 local function install_dao_filter()
     local dao = drx_da_main
@@ -45,10 +54,68 @@ local function install_radiation_filter()
     end
 end
 
-function on_game_start()
-    if not warfare_player_hqs.any("hazard_free") then
-        return
+-- parse_condlist that names each buy_supplies tier's HQ section when config has one. An entry is
+-- { section, conditions, effects }; parse_condlist memoizes its result, so this returns a copy.
+local function hq_tier_condlist(parse, config)
+    return function(npc, section, field, src, ...)
+        local condlist = parse(npc, section, field, src, ...)
+        if field ~= "buy_supplies" or type(condlist) ~= "table" then
+            return condlist
+        end
+        local out = {}
+        for i, entry in ipairs(condlist) do
+            local copy = {}
+            for k, v in pairs(entry) do
+                copy[k] = v
+            end
+            local hq = type(entry[1]) == "string" and entry[1] .. HQ_TIER
+            if hq and config:section_exist(hq) then
+                copy[1] = hq
+            end
+            out[i] = copy
+        end
+        return out
     end
-    install_dao_filter()
-    warfare.on_enabled(install_radiation_filter)
+end
+
+-- Only the restock inside trade_manager.update reads the HQ tiers; addons that read the tier later
+-- (trader_autoinject's timed injection) see the stock's own names.
+local function install_stock_tiers()
+    local update = trade_manager.update
+    function trade_manager.update(npc, ...)
+        local cfg = npc and trade_manager.get_trade_profile(npc:id(), "cfg_ltx")
+        local hq = cfg and HQ_STOCKS[string.lower(cfg)]
+        local config = hq and warfare_player_hqs.is_active(hq) and trade_manager.get_trade_cfg(cfg)
+        if not config then
+            return update(npc, ...)
+        end
+        local parse = xr_logic.parse_condlist
+        xr_logic.parse_condlist = hq_tier_condlist(parse, config)
+        local ok, err = pcall(update, npc, ...)
+        xr_logic.parse_condlist = parse
+        if not ok then
+            error(err, 0)
+        end
+    end
+end
+
+local function installed_stock_hq()
+    for _, hq in ipairs(warfare_player_hqs.registered()) do
+        for _, id in pairs(HQ_STOCKS) do
+            if hq.id == id then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+function on_game_start()
+    if installed_stock_hq() then
+        warfare.on_enabled(install_stock_tiers)
+    end
+    if warfare_player_hqs.any("hazard_free") then
+        warfare.on_enabled(install_dao_filter)
+        warfare.on_enabled(install_radiation_filter)
+    end
 end

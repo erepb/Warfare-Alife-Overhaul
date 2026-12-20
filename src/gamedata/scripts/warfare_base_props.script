@@ -198,8 +198,6 @@ local function release_unlisted(smart_name, list, ids, signatures)
     end
 end
 
--- Runs in every game: the renegade base exists in every game, and warfare_player_hqs.active keeps
--- the faction HQs to warfare games.
 local function actor_on_first_update()
     local st = alife_storage_manager.get_state()
     st.warfare_base_props = st.warfare_base_props or {}
@@ -278,7 +276,7 @@ local function has_vice()
 end
 
 local function install_workbench()
-    -- A Warfare-created vice has no [workshop_angles] row, which bind_awr.access indexes outside warfare.
+    -- A Warfare-created vice has no [workshop_angles] row, which bind_awr.access indexes outside full warfare.
     local bind_awr_access = bind_awr.access
     function bind_awr.access(obj)
         if obj and smart_of_vice(obj:id()) then
@@ -287,8 +285,8 @@ local function install_workbench()
         return bind_awr_access(obj)
     end
 
-    -- Outside warfare bind_awr opens a Warfare-created vice with no owner; it answers to the base's
-    -- mechanic, with the tiers his infoportions record (warfare_tool_tiers owns this in warfare).
+    -- Outside full warfare bind_awr opens a Warfare-created vice with no owner; it answers to the base's
+    -- mechanic, with the tiers his infoportions record (warfare_tool_tiers owns this in full warfare).
     local get_workshop_ui = ui_workshop.get_workshop_ui
     function ui_workshop.get_workshop_ui(hud, mechanic, flags, ...)
         if not (_G.WARFARE or mechanic) and type(flags) == "table" then
@@ -305,12 +303,15 @@ local function install_workbench()
     end
 end
 
-function on_game_start()
-    if not warfare_player_hqs.any("pieces") then
-        return
-    end
+local function install()
     if has_vice() then
         install_workbench()
     end
     RegisterScriptCallback("actor_on_first_update", actor_on_first_update)
+end
+
+function on_game_start()
+    if warfare_player_hqs.any("pieces") then
+        warfare.on_sim(install)
+    end
 end

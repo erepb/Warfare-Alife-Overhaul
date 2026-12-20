@@ -32,7 +32,7 @@ Description:
 
 Warfare is an extremely cool idea, but its implementation with Anomaly is somewhat... incomplete. It deserves to be more than a tacked-on mode. This addon aims to fix that through a combination of bug-fixing and new features.
 
-This addon is compatible with existing Anomaly 1.5.3 Warfare save files, and has no impact on non-warfare games - its callbacks, hooks and offline combat install only in a warfare game, and every change it makes to a base game function defers to the original outside warfare mode. The exceptions are the Renegade Base HQ option, which furnishes that base in every game, and the Background warfare mode chosen on the new-game screen. Warfare state saved by older versions of this addon is migrated on load.
+This addon is compatible with existing Anomaly 1.5.3 Warfare save files, and has no impact on non-warfare games - its callbacks, hooks and offline combat install only in a warfare game, and every change it makes to a base game function defers to the original outside warfare mode. The exception is the Background warfare mode chosen on the new-game screen. Warfare state saved by older versions of this addon is migrated on load.
 
 
 Version Log:
@@ -110,9 +110,13 @@ Base game files this addon replaces outright - load it after any addon that also
 - configs\text\eng\ui_st_warfare.xml, configs\text\rus\ui_st_warfare.xml
 
 Everything else this addon installs is a new file. Base game configs are extended through DLTX
-(mod_offline_combat_simulator_warfare.ltx, mod_simulation_objects_props_warfare_patch.ltx,
-mod_simulation_warfare.ltx and friends) rather than overwritten, so includes.ltx,
-offline_combat_simulator.ltx and simulation_objects_props.ltx are left alone.
+rather than overwritten, so includes.ltx, offline_combat_simulator.ltx and
+simulation_objects_props.ltx are left alone. Warfare's smart roles, starting squads and
+offline-combat exclusions live in their own files (warfare_smart_props.ltx,
+warfare_start_squads.ltx, warfare_offline_combat.ltx) and apply only to warfare games, so a game
+without warfare gets the shipped smart roles, starting squads and offline-combat exclusions. The
+[stationary_squads] list in offline_combat_simulator.ltx still reaches every game, though only
+warfare reads it.
 
 The base game scripts this addon used to overwrite - dialogs, game_relations, xr_logic, xr_conditions,
 xr_effects, sim_squad_scripted, tasks_assault, tasks_smart_control, ui_mm_faction_select, ui_options,
