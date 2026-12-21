@@ -647,6 +647,42 @@ function ui_mm_faction_select.UINewGame:Main_Controls()
     place_warfare_mode(self)
 end
 
+local function on_panel(self, ctrl)
+    local x = ctrl:GetWndPos().x
+    return x >= 0 and x < self.templ_options:GetWidth()
+end
+
+-- A layout that moves the warfare checkbox off the panel (another wrapper of Main_Controls, which
+-- may run before or after ours) gets the combo one row below the timer combo instead.
+local function rehome_warfare_mode(self)
+    local combo, list, row_ck = self.list_warfare_mode, self.list_timer, self.ck_conditions
+    if on_panel(self, self.ck_warfare) then
+        return
+    end
+    if not (list and row_ck and on_panel(self, list)) then
+        warfare_log.warn("modxml_warfare: warfare checkbox moved off the new-game panel and no timer row to follow, mode combo not moved")
+        return
+    end
+    local pos = list:GetWndPos()
+    local x, y = pos.x, pos.y + (pos.y - row_ck:GetWndPos().y)
+    combo:SetWndPos(vector2():set(x, y))
+    local cap, list_cap = self.ck_warfare_cap, self.list_timer_cap
+    if cap and list_cap then
+        local list_cap_pos = list_cap:GetWndPos()
+        local gap = list_cap_pos.x - (pos.x + list:GetWidth())
+        cap:SetWndPos(vector2():set(x + combo:GetWidth() + gap, y + (list_cap_pos.y - pos.y)))
+    end
+end
+
+local old_update = ui_mm_faction_select.UINewGame.Update
+function ui_mm_faction_select.UINewGame:Update()
+    old_update(self)
+    if self.list_warfare_mode and not self.warfare_mode_settled then
+        self.warfare_mode_settled = true
+        rehome_warfare_mode(self)
+    end
+end
+
 -- Vanilla's survival check clears warfare; Background is not compatible with survival either.
 local old_on_check_set_survival = ui_mm_faction_select.UINewGame.OnCheckSetSurvival
 function ui_mm_faction_select.UINewGame:OnCheckSetSurvival()
